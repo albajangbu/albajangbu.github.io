@@ -1,5 +1,5 @@
 // 이 파일이 하는 일: 근무 패턴(요일·시간)과 달력에서 고친 날을 바탕으로 그 달 "받아야 할 돈"을 계산하고, 근무 기록표·CSV·백업을 만든다.
-// 저장은 이 기기 localStorage뿐이다. 서버도, 계정도 없다. 외부 요청은 index.html의 방문 수 집계(GoatCounter) 하나뿐이고 입력값은 안 보낸다.
+// 저장은 이 기기 localStorage뿐이다. 서버도, 계정도 없다. 외부 요청은 방문·쓰임 집계(GoatCounter) 하나뿐이고 입력값은 안 보낸다 (맨 아래 evMark).
 // 법 기준은 W008 보고서에 출처와 함께 적었다. 확인 못 한 기준은 계산에 넣지 않는다.
 'use strict';
 (() => {
@@ -752,5 +752,30 @@ $('installBtn').onclick = async () => { if (!installEv) return; installEv.prompt
 bindTimes('dTUI', 'dS', 'dE', 'dB');
 bindTimes('selTUI', 'selS', 'selE', 'selB');
 if (location.hash === '#more') history.replaceState(null, '', location.pathname + location.search);
+// 쓰임 집계 (2026-12-10): 입력값은 절대 안 보내고 "무슨 일이 있었나" 이름만 센다. 기기당 하루 1번.
+//   use-setup = 이 기기에서 처음 설정을 끝냄 / use-return = 설정을 끝낸 뒤 다른 날 다시 엶 / use-got = 받은 돈을 넣음
+// GoatCounter는 #toggle-goatcounter로 끈 기기는 세지 않는다.
+const EVK = KEY + '-ev-';
+function evDay() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function evMark(name, once) {
+  const today = evDay();
+  let last = null; try { last = localStorage.getItem(EVK + name); } catch (e) { return; }
+  if (once ? last : last === today) return;
+  try { localStorage.setItem(EVK + name, today); } catch (e) { return; }
+  let tries = 0;
+  (function go() {
+    if (window.goatcounter && window.goatcounter.count) { try { window.goatcounter.count({ path: name, title: name, event: true }); } catch (e) {} return; }
+    if (++tries < 20) setTimeout(go, 500);
+  })();
+}
+let wasReady = ready();
+if (wasReady) {
+  let first = null; try { first = localStorage.getItem(EVK + 'use-setup'); } catch (e) {}
+  if (!first) evMark('use-setup', true);
+  else if (first !== evDay()) evMark('use-return', false);
+}
+const save0 = save;
+save = function () { save0(); if (!wasReady && ready()) { wasReady = true; evMark('use-setup', true); } };
+$('got').addEventListener('change', () => { if ($('got').value) evMark('use-got', false); });
 if (ready()) render(); else openSetup();
 })();
