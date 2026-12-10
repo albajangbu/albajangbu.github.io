@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://albajangbu.github.io/sitemap.xml
